@@ -15,7 +15,7 @@ E-commerce platform split into independent **Spring Boot** microservices: users,
 │ addresses      │   │ search         │   │                │
 └───────┬────────┘   └───────┬────────┘   └───────┬────────┘
         │                    │                    │
-   H2 (in-memory)       H2 (in-memory)       H2 (in-memory)
+    PostgreSQL           PostgreSQL           PostgreSQL
 ```
 
 Each service is its own Maven project, with its own database and its own port. Services do not share code or tables.
@@ -30,10 +30,10 @@ Each service is its own Maven project, with its own database and its own port. S
 
 - **Java 25**
 - **Spring Boot 4.1** (Spring Web MVC, Spring Data JPA)
-- **H2** in-memory database (one per service)
+- **PostgreSQL** (with Docker-Compose)
 - **Lombok**
 - **Maven** (with Maven Wrapper)
-- **JUnit** (Spring Boot test starters)
+- **JUnit**
 
 ## Project structure
 
@@ -72,12 +72,6 @@ cd user/user && ./mvnw spring-boot:run
 # Order service (http://localhost:8083)
 cd order/order && ./mvnw spring-boot:run
 ```
-
-On Windows, use `mvnw.cmd` instead of `./mvnw`.
-
-### H2 console
-
-Each service exposes the H2 console at `/h2-console` on its own port (for example `http://localhost:8081/h2-console`), with JDBC URL `jdbc:h2:mem:test`. Data is lost when a service restarts.
 
 ## API reference
 
@@ -141,22 +135,8 @@ curl -X POST http://localhost:8083/api/orders -H "X-User-ID: 1"
 
 Order statuses: `PENDING`, `CONFIRMED`, `SHIPPED`, `DELIVERED`, `CANCELLED`.
 
-## Monolith vs. microservices
-
-| | [Monolith](https://github.com/Diogo-Sardagna/spring-ecommerce-monolith) | Microservices (this repo) |
-|---|---|---|
-| Deployment | One application | One application per service |
-| Database | Single PostgreSQL | One database per service |
-| Cart/order validation | Direct repository access to users and products | Needs calls between services |
-| Failure isolation | A failure can bring down everything | A failure stays inside one service |
-
-Splitting the domain removed the direct access the monolith had to users and products, so the order service can no longer validate stock, price or user by itself. That is the main problem the next steps address.
-
 ## Roadmap
 
-- [ ] Communication between services (order → product for price and stock, order → user for validation)
-- [ ] Remove the temporary fixed price in the cart and use the real product price
-- [ ] Docker and Docker Compose, with PostgreSQL per service
 - [ ] API Gateway and service discovery
 - [ ] Validation and centralized error handling
 - [ ] Authentication with Spring Security and JWT
