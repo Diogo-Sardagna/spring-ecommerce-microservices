@@ -1,91 +1,95 @@
 # Spring E-commerce Microservices
 
-E-commerce platform split into independent **Spring Boot** microservices: users, product catalog, and cart/orders. This project is the architectural evolution of my [monolithic version](https://github.com/Diogo-Sardagna/spring-ecommerce-monolith), built to study how the same domain changes when it is broken into services.
+An e-commerce backend split into three Spring Boot services: users, products and cart/orders. I started with a [monolith](https://github.com/Diogo-Sardagna/spring-ecommerce-monolith) and I'm now breaking the same domain into services to learn what changes along the way.
 
-> **Status: work in progress.** The three services run independently and expose their REST APIs. Communication between services, a Docker setup and a gateway are the next steps (see the [Roadmap](#roadmap)).
+This is a work in progress. The services run independently and don't talk to each other yet, so the order service doesn't check whether a user or product exists, and cart items are saved with a fixed placeholder price.
 
-## Architecture
+## Services
 
-```
-┌────────────────┐   ┌────────────────┐   ┌────────────────┐
-│  user-service  │   │ product-service│   │ order-service  │
-│    :8082       │   │     :8081      │   │     :8083      │
-│                │   │                │   │                │
-│ users          │   │ products       │   │ cart + orders  │
-│ addresses      │   │ search         │   │                │
-└───────┬────────┘   └───────┬────────┘   └───────┬────────┘
-        │                    │                    │
-    PostgreSQL           PostgreSQL           PostgreSQL
-```
+| Service | Port | Database | What it does |
+|---|---|---|---|
+| `user` | 8082 | `userdb` | User registration and updates, with address |
+| `product` | 8081 | `productdb` | Product catalog and search |
+| `order` | 8083 | `orderdb` | Shopping cart and checkout |
 
-Each service is its own Maven project, with its own database and its own port. Services do not share code or tables.
+Each one is a separate Maven project organized in controller, service and repository layers.
 
-| Service | Port | Responsibility |
-|---|---|---|
-| `user` | 8082 | User registration, lookup and update, with address |
-| `product` | 8081 | Product catalog: CRUD and keyword search |
-| `order` | 8083 | Shopping cart and order creation |
+## Stack
 
-## Tech stack
+Java 25, Spring Boot 4.1, Spring Data JPA, PostgreSQL, Lombok, Maven and Docker Compose (for PostgreSQL and pgAdmin).
 
-- **Java 25**
-- **Spring Boot 4.1** (Spring Web MVC, Spring Data JPA)
-- **PostgreSQL** (with Docker-Compose)
-- **Lombok**
-- **Maven** (with Maven Wrapper)
-- **JUnit**
+## Running locally
 
-## Project structure
-
-```
-spring-ecommerce-microservices/
-├── user/user/        # user-service
-├── product/product/  # product-service
-└── order/order/      # order-service
-```
-
-Each service follows a layered structure: `controller` → `service` → `repository`, with `dto` and `model` packages.
-
-## Getting started
-
-### Prerequisites
-
-- JDK 25
-- Git
-
-Maven is not required, since each service ships with the Maven Wrapper.
-
-### Running
-
-Start each service in its own terminal:
+You need JDK 25 and Docker.
 
 ```bash
 git clone https://github.com/Diogo-Sardagna/spring-ecommerce-microservices.git
 cd spring-ecommerce-microservices
-
-# Product service (http://localhost:8081)
-cd product/product && ./mvnw spring-boot:run
-
-# User service (http://localhost:8082)
-cd user/user && ./mvnw spring-boot:run
-
-# Order service (http://localhost:8083)
-cd order/order && ./mvnw spring-boot:run
+docker compose up -d
 ```
 
-## API reference
+The databases have to be created once:
 
-### Product service (`:8081`)
+```bash
+docker compose exec postgres psql -U postgres -c "CREATE DATABASE userdb;"
+docker compose exec postgres psql -U postgres -c "CREATE DATABASE productdb;"
+docker compose exec postgres psql -U postgres -c "CREATE DATABASE orderdb;"
+```
 
-| Method | Endpoint | Description |
+Then start each service in its own terminal, from the repository root:
+
+```bash
+cd user/user && sh mvnw spring-boot:run
+```
+
+```bash
+cd product/product && sh mvnw spring-boot:run
+```
+
+```bash
+cd order/order && sh mvnw spring-boot:run
+```
+
+On Windows, use `.\mvnw.cmd spring-boot:run` inside each service folder.
+
+pgAdmin is available at http://localhost:5050. To connect it to the database, use host `postgres`, port `5432`, user `postgres` and password `1234` (local development only).
+
+## Endpoints
+
+### Users (`localhost:8082`)
+
+| Method | Path | Description |
 |---|---|---|
-| `POST` | `/api/products` | Create a product |
-| `GET` | `/api/products` | List all products |
-| `GET` | `/api/products/search?keyword=` | Search products by keyword |
-| `PUT` | `/api/products/{id}` | Update a product |
-| `DELETE` | `/api/products/{id}` | Delete a product |
+| POST | `/api/users` | Create a user |
+| GET | `/api/users` | List users |
+| GET | `/api/users/{id}` | Find a user by id |
+| PUT | `/api/users/{id}` | Update a user |
 
-Request body (`POST` / `PUT`):
+```json
+{
+  "firstName": "Maria",
+  "lastName": "Silva",
+  "email": "maria@example.com",
+  "phone": "47999990000",
+  "address": {
+    "street": "Rua XV de Novembro, 100",
+    "city": "Rio do Sul",
+    "state": "SC",
+    "country": "Brazil",
+    "zipcode": "89160-000"
+  }
+}
+```
+
+### Products (`localhost:8081`)
+
+| Method | Path | Description |
+|---|---|---|
+| POST | `/api/products` | Create a product |
+| GET | `/api/products` | List active products |
+| GET | `/api/products/search?keyword=` | Search in-stock products by name |
+| PUT | `/api/products/{id}` | Update a product |
+| DELETE | `/api/products/{id}` | Deactivate a product (soft delete) |
 
 ```json
 {
@@ -98,53 +102,36 @@ Request body (`POST` / `PUT`):
 }
 ```
 
-### User service (`:8082`)
+### Cart and orders (`localhost:8083`)
 
-| Method | Endpoint | Description |
+The user is identified by the `X-User-ID` header.
+
+| Method | Path | Description |
 |---|---|---|
-| `POST` | `/api/users` | Create a user |
-| `GET` | `/api/users` | List all users |
-| `GET` | `/api/users/{id}` | Get a user by id |
-| `PUT` | `/api/users/{id}` | Update a user |
-
-### Order service (`:8083`)
-
-The user is identified by the `X-User-ID` request header.
-
-| Method | Endpoint | Description |
-|---|---|---|
-| `POST` | `/api/cart` | Add an item to the cart |
-| `GET` | `/api/cart` | List the cart items |
-| `DELETE` | `/api/cart/items/{productId}` | Remove an item from the cart |
-| `POST` | `/api/orders` | Create an order from the current cart |
-
-Add an item to the cart:
+| POST | `/api/cart` | Add an item to the cart |
+| GET | `/api/cart` | List cart items |
+| DELETE | `/api/cart/items/{productId}` | Remove an item |
+| POST | `/api/orders` | Create an order from the cart and clear it |
 
 ```bash
 curl -X POST http://localhost:8083/api/cart \
   -H "Content-Type: application/json" \
   -H "X-User-ID: 1" \
   -d '{"productId": "1", "quantity": 2}'
-```
 
-Create an order from that cart (the cart is cleared afterwards):
-
-```bash
 curl -X POST http://localhost:8083/api/orders -H "X-User-ID: 1"
 ```
 
-Order statuses: `PENDING`, `CONFIRMED`, `SHIPPED`, `DELIVERED`, `CANCELLED`.
+## Next steps
 
-## Roadmap
-
-- [ ] API Gateway and service discovery
-- [ ] Validation and centralized error handling
-- [ ] Authentication with Spring Security and JWT
-- [ ] Asynchronous communication with RabbitMQ or Kafka (stock update after an order)
-- [ ] Unit and integration tests
-- [ ] CI with GitHub Actions
+- Communication between services (validate user, product and stock)
+- API Gateway and service discovery
+- Input validation and error handling
+- Authentication with Spring Security and JWT
+- Messaging with RabbitMQ or Kafka
+- Unit and integration tests
+- Dockerfiles for the services and CI with GitHub Actions
 
 ## Author
 
-**Diogo Sardagna**
-[LinkedIn](https://www.linkedin.com/in/diogo-sardagna) · [GitHub](https://github.com/Diogo-Sardagna)
+Diogo Sardagna: [LinkedIn](https://www.linkedin.com/in/diogo-sardagna) · [GitHub](https://github.com/Diogo-Sardagna)
