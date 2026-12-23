@@ -1,26 +1,24 @@
 # Spring E-commerce Microservices
 
-An e-commerce backend split into three Spring Boot services: users, products and cart/orders. I started with a [monolith](https://github.com/Diogo-Sardagna/spring-ecommerce-monolith) and I'm now breaking the same domain into services to learn what changes along the way.
+Backend de e-commerce dividido em três serviços Spring Boot: usuários, produtos e carrinho/pedidos. Comecei com um [monolito](https://github.com/Diogo-Sardagna/spring-ecommerce-monolith) e agora estou separando o mesmo domínio em serviços para aprender o que muda no caminho.
 
-This is a work in progress. The services run independently and don't talk to each other yet, so the order service doesn't check whether a user or product exists, and cart items are saved with a fixed placeholder price.
+O projeto ainda está em desenvolvimento. Os serviços rodam de forma independente e não se comunicam, então o serviço de pedidos não verifica se o usuário ou o produto existem, e os itens do carrinho são salvos com um preço fixo provisório.
 
-## Services
+## Serviços
 
-| Service | Port | Database | What it does |
+| Serviço | Porta | Banco | O que faz |
 |---|---|---|---|
-| `user` | 8082 | `userdb` | User registration and updates, with address |
-| `product` | 8081 | `productdb` | Product catalog and search |
-| `order` | 8083 | `orderdb` | Shopping cart and checkout |
+| `user` | 8082 | `userdb` | Cadastro e atualização de usuários, com endereço |
+| `product` | 8081 | `productdb` | Catálogo e busca de produtos |
+| `order` | 8083 | `orderdb` | Carrinho e fechamento de pedidos |
 
-Each one is a separate Maven project organized in controller, service and repository layers.
+Cada um é um projeto Maven separado, organizado em controller, service e repository.
 
-## Stack
+Usei Java 25, Spring Boot 4.1, Spring Data JPA, PostgreSQL, Lombok, Maven e Docker Compose (para o PostgreSQL e o pgAdmin).
 
-Java 25, Spring Boot 4.1, Spring Data JPA, PostgreSQL, Lombok, Maven and Docker Compose (for PostgreSQL and pgAdmin).
+## Como rodar
 
-## Running locally
-
-You need JDK 25 and Docker.
+Você precisa do JDK 25 e do Docker.
 
 ```bash
 git clone https://github.com/Diogo-Sardagna/spring-ecommerce-microservices.git
@@ -28,7 +26,7 @@ cd spring-ecommerce-microservices
 docker compose up -d
 ```
 
-The databases have to be created once:
+Na primeira vez, crie os bancos:
 
 ```bash
 docker compose exec postgres psql -U postgres -c "CREATE DATABASE userdb;"
@@ -36,7 +34,7 @@ docker compose exec postgres psql -U postgres -c "CREATE DATABASE productdb;"
 docker compose exec postgres psql -U postgres -c "CREATE DATABASE orderdb;"
 ```
 
-Then start each service in its own terminal, from the repository root:
+Depois suba cada serviço em um terminal, a partir da raiz do repositório:
 
 ```bash
 cd user/user && sh mvnw spring-boot:run
@@ -50,68 +48,68 @@ cd product/product && sh mvnw spring-boot:run
 cd order/order && sh mvnw spring-boot:run
 ```
 
-On Windows, use `.\mvnw.cmd spring-boot:run` inside each service folder.
+No Windows, use `.\mvnw.cmd spring-boot:run` dentro da pasta de cada serviço.
 
-pgAdmin is available at http://localhost:5050. To connect it to the database, use host `postgres`, port `5432`, user `postgres` and password `1234` (local development only).
+O pgAdmin fica em `http://localhost:5050` (para conectar: host `postgres`, usuário `postgres`, senha `1234`, apenas para desenvolvimento local).
 
 ## Endpoints
 
-### Users (`localhost:8082`)
+### Usuários (`localhost:8082`)
 
-| Method | Path | Description |
+| Método | Rota | O que faz |
 |---|---|---|
-| POST | `/api/users` | Create a user |
-| GET | `/api/users` | List users |
-| GET | `/api/users/{id}` | Find a user by id |
-| PUT | `/api/users/{id}` | Update a user |
+| POST | `/api/users` | Cria um usuário |
+| GET | `/api/users` | Lista os usuários |
+| GET | `/api/users/{id}` | Busca um usuário |
+| PUT | `/api/users/{id}` | Atualiza um usuário |
 
 ```json
 {
-  "firstName": "Maria",
+  "firstName": "Ana",
   "lastName": "Silva",
-  "email": "maria@example.com",
-  "phone": "47999990000",
+  "email": "ana@email.com",
+  "phone": "47999999999",
   "address": {
     "street": "Rua XV de Novembro, 100",
     "city": "Rio do Sul",
     "state": "SC",
-    "country": "Brazil",
+    "country": "Brasil",
     "zipcode": "89160-000"
   }
 }
 ```
 
-### Products (`localhost:8081`)
+### Produtos (`localhost:8081`)
 
-| Method | Path | Description |
+| Método | Rota | O que faz |
 |---|---|---|
-| POST | `/api/products` | Create a product |
-| GET | `/api/products` | List active products |
-| GET | `/api/products/search?keyword=` | Search in-stock products by name |
-| PUT | `/api/products/{id}` | Update a product |
-| DELETE | `/api/products/{id}` | Deactivate a product (soft delete) |
+| POST | `/api/products` | Cria um produto |
+| GET | `/api/products` | Lista os produtos ativos |
+| GET | `/api/products/search?keyword=` | Busca por nome entre os ativos com estoque |
+| PUT | `/api/products/{id}` | Atualiza um produto |
+| DELETE | `/api/products/{id}` | Desativa um produto |
 
 ```json
 {
-  "name": "Mechanical Keyboard",
-  "description": "75% layout, hot-swappable",
-  "price": 349.90,
-  "stockQuantity": 25,
-  "category": "Peripherals",
-  "imageUrl": "https://example.com/keyboard.png"
+  "name": "Camiseta Básica",
+  "description": "100% algodão",
+  "price": 59.90,
+  "stockQuantity": 20,
+  "category": "Vestuário",
+  "imageUrl": "https://exemplo.com/camiseta.png"
 }
 ```
 
-### Cart and orders (`localhost:8083`)
+### Carrinho e pedidos (`localhost:8083`)
 
-The user is identified by the `X-User-ID` header.
+O usuário é informado no header `X-User-ID`.
 
-| Method | Path | Description |
+| Método | Rota | O que faz |
 |---|---|---|
-| POST | `/api/cart` | Add an item to the cart |
-| GET | `/api/cart` | List cart items |
-| DELETE | `/api/cart/items/{productId}` | Remove an item |
-| POST | `/api/orders` | Create an order from the cart and clear it |
+| POST | `/api/cart` | Adiciona um item ao carrinho |
+| GET | `/api/cart` | Lista o carrinho |
+| DELETE | `/api/cart/items/{productId}` | Remove um item |
+| POST | `/api/orders` | Fecha o pedido e esvazia o carrinho |
 
 ```bash
 curl -X POST http://localhost:8083/api/cart \
@@ -122,16 +120,16 @@ curl -X POST http://localhost:8083/api/cart \
 curl -X POST http://localhost:8083/api/orders -H "X-User-ID: 1"
 ```
 
-## Next steps
+## O que falta
 
-- Communication between services (validate user, product and stock)
-- API Gateway and service discovery
-- Input validation and error handling
-- Authentication with Spring Security and JWT
-- Messaging with RabbitMQ or Kafka
-- Unit and integration tests
-- Dockerfiles for the services and CI with GitHub Actions
+- Comunicação entre os serviços (validar usuário, produto e estoque)
+- API Gateway e service discovery
+- Validação de entrada e tratamento de erros
+- Autenticação com Spring Security e JWT
+- Mensageria com RabbitMQ ou Kafka
+- Testes unitários e de integração
+- Dockerfiles para os serviços e CI com GitHub Actions
 
-## Author
+## Autor
 
 Diogo Sardagna: [LinkedIn](https://www.linkedin.com/in/diogo-sardagna) · [GitHub](https://github.com/Diogo-Sardagna)
